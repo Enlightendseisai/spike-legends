@@ -16546,6 +16546,18 @@ const RT37={on:false,busy:false};
 /* 5: fairer blocks against your spikes */
 { const _bc=blockCheck; blockCheck=function(){ const A=ball.attacker||ball.lastPlayer, me=A&&A===game.human&&!ball.blockChecked; if(me) A.M.antiblk=(A.M.antiblk||0)+0.16; try{ return _bc.apply(this,arguments); } finally{ if(me) A.M.antiblk-=0.16; } }; }
 </script>
+<script>
+'use strict';
+/* =========================================================================
+   v42 — players ALWAYS face the net in matches.
+   The old "turn around when running away from the net" feature (and dives
+   that turned the body backwards) made passers and AI hitters look like
+   they were spinning round and playing toward their own court. Now every
+   player shuffles backwards facing the net, like real volleyball players.
+   ========================================================================= */
+{ const _sp=stepPlayer; stepPlayer=function(p){ _sp(p); try{ if(p&&!p.deco&&p.dir) p.faceS=p.dir; }catch(e){} }; }
+{ const _sd=startDive; startDive=function(p,dirx){ const r=_sd.apply(this,arguments); try{ if(p&&!p.deco){ p.faceS=p.dir; } }catch(e){} return r; }; }
+</script>
 
 <script>
 'use strict';
