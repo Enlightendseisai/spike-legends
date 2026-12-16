@@ -16908,6 +16908,48 @@ try{ const _ci=cutIn; cutIn=function(p,x){ _ci.apply(this,arguments); try{ if(!p
   const _tt=toast; toast=function(m){ _tt(T(m)); };
 })();
 </script>
+<script>
+'use strict';
+/* =========================================================================
+   v45 — THE real fix for "spiking onto his own court"
+   Attacks hit from deep in the court (back sets to the back row, pipes,
+   back quicks, X-plays…) were aimed DOWN like a net spike. From 250-350 px
+   away the ball can't clear the net that way: it hit the tape and dropped
+   on the hitter's own side. Now every attack is checked the moment it leaves
+   the hand: if its path would hit the net or come down on the hitter's own
+   side, it is re-aimed on a real arc that clears the tape and lands in the
+   other court. Sets can no longer send the hitter deep into the back court.
+   ========================================================================= */
+function path45(x,y,vx,vy,g,dl,ax){ let netY=null; const dt=1/120; for(let i=0;i<720;i++){ vy+=g*dt; if(dl&&vy>0) vy+=g*(dl-1)*dt; if(ax) vx+=ax*dt; const nx=x+vx*dt, ny=y+vy*dt; if(netY==null&&(x-NET_X)*(nx-NET_X)<=0) netY=(y+ny)/2; x=nx; y=ny; if(y+BALL_R>=FLOOR) return {land:x,netY}; } return {land:x,netY}; }
+function clearShot45(p){ const d=p.dir, g=GB*(ball.gMul||1), x0=ball.x, y0=ball.y, own=p.side;
+  if(sideOf(x0)!==own) return false;
+  const r=path45(x0,y0,ball.vx,ball.vy,g,ball.dropLate||0,ball.ax||0), tape=NET_TOP-BALL_R-10;
+  const bad=sideOf(r.land)===own||r.netY==null||r.netY>tape;
+  if(!bad) return false;
+  const lx=NET_X+d*(220+Math.random()*300), Y=FLOOR-BALL_R; let best=null;
+  for(let vxm=Math.max(500,Math.min(1900,Math.abs(ball.vx)*1.05)); vxm>=320; vxm-=40){ const vx=d*vxm, T=(lx-x0)/vx; if(T<=0.05) continue; const vy=(Y-y0-0.5*g*T*T)/T, tn=(NET_X-x0)/vx, yn=y0+vy*tn+0.5*g*tn*tn; if(yn<=NET_TOP-BALL_R-22){ best={vx,vy}; break; } }
+  if(!best){ const vx=d*360, T=(lx-x0)/vx; best={vx,vy:(Y-y0-0.5*g*T*T)/T}; }
+  ball.vx=best.vx; ball.vy=best.vy; ball.dropLate=0; ball.ax=0; try{ if(ball.grav36) ball.grav36=0; }catch(e){}
+  game.fix45=(game.fix45||0)+1; return true; }
+{ const _da=doAttack; doAttack=function(p,kind){ _da.apply(this,arguments); try{ if(!p||game.netGuest||!ball.live||ball.held||ball.lastPlayer!==p) return; if(/rebound/i.test(String(kind))) return; clearShot45(p); }catch(e){ console.error(e); } }; }
+/* sets never send the hitter deep: the hitting point stays within 300 px of the net */
+{ const _ds=doSet; doSet=function(p){ const r=_ds.apply(this,arguments); try{ if(!ball.live||ball.held||!p) return r; const T=team(p.side), h=T&&T.next; const g=GB*(ball.gMul||1);
+    let x=ball.x, y=ball.y, vx=ball.vx, vy=ball.vy, hitX=null; const hy=FLOOR-(h&&h.reachTop?h.reachTop(false):230)+10;
+    for(let i=0;i<600;i++){ vy+=g/120; x+=vx/120; y+=vy/120; if(vy>0&&y>=hy){ hitX=x; break; } }
+    if(hitX!=null&&Math.abs(hitX-NET_X)>300&&sideOf(hitX)===p.side){ const tgt=NET_X-p.dir*rand(140,240), t=Math.max(0.6,Math.abs((hitX-ball.x)/(ball.vx||1))); ball.vx=(tgt-ball.x)/t; if(game.setCue&&game.setCue.on&&h===game.human) game.setCue.x=tgt; }
+  }catch(e){} return r; }; }
+</script>
+<script>
+'use strict';
+/* in-flight guard: topspin, heavy balls and late drops can still pull a deep attack into the tape.
+   As an attack nears the net from the hitter's side, it is lifted just enough to clear it. */
+{ const _da=doAttack; doAttack=function(p,kind){ _da.apply(this,arguments); try{ if(p&&ball.lastPlayer===p&&ball.live&&!/rebound/i.test(String(kind))) ball.atk45={p,t:game.time}; }catch(e){} }; }
+{ const _sb=stepBall; stepBall=function(){ _sb(); try{ const A=ball.atk45; if(!A||game.netGuest) return; if(!ball.live||ball.held||ball.lastPlayer!==A.p||game.time-A.t>2){ ball.atk45=null; return; }
+    const own=A.p.side; if(sideOf(ball.x)!==own){ ball.atk45=null; return; } if(ball.vx*A.p.dir<=0) return; const dx=Math.abs(NET_X-ball.x); if(dx>170) return;
+    const tn=dx/Math.abs(ball.vx), g=GB*(ball.gMul||1)*1.35, tape=NET_TOP-BALL_R-8, yn=ball.y+ball.vy*tn+0.5*g*tn*tn;
+    if(yn>tape){ const tgt=NET_TOP-BALL_R-18; ball.vy=(tgt-ball.y-0.5*g*tn*tn)/tn; if(ball.dropLate) ball.dropLate=Math.min(ball.dropLate,1.2); game.fix45=(game.fix45||0)+1; } }catch(e){} }; }
+</script>
+
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}); let rl=false; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(rl) return; rl=true; if(document.getElementById('menu')&&!document.getElementById('menu').classList.contains('hidden')) location.reload(); }); }); }</script>
 </body>
 </html>
