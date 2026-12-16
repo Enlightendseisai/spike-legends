@@ -27,7 +27,8 @@ jobs:
           cp index.html android/app/src/main/assets/www/index.html
           cp -r icons android/app/src/main/assets/www/ || true
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-          cd android && gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build.log
+          cd android
+          for i in 1 2 3; do gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build.log && break; echo "attempt $i failed, retrying (Maven can rate-limit)"; sleep 90; done
           cp app/build/outputs/apk/release/app-release.apk ../SpikeLegends.apk
       - name: Publish to the apk-latest release
         env:
